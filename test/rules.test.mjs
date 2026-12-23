@@ -18,6 +18,9 @@ up('nue', { 'users/nue': { ...u('miembro', 'pendiente'), email: 'nue@x.cl' } }, 
 up('nue', { 'meta/owner': 'nue', 'users/nue': { ...u('admin'), email: 'nue@x.cl' } }, false, 'toma el sistema'); up('mie', { 'users/mie/role': 'admin' }, false); up('sup', { 'users/sup/role': 'admin' }, false); up('pen', { 'users/pen/status': 'activo' }, false); up('blo', { 'users/blo/status': 'activo' }, false); up('mie', { 'users/mie/name': 'Otro' }, true); up('mie', { 'users/otro/name': 'X' }, false); up('adm', { 'users/pen/status': 'activo' }, true); up('adm', { 'users/pen/role': 'dios' }, false);
 // Tableros
 up('mie', { 'boards/n': { name: 'N', code: 'N', members: { mie: true } }, 'userBoards/mie/n': true }, false); up('sup', { 'boards/n': { name: 'N', code: 'N', members: { sup: true, mie: true } }, 'userBoards/sup/n': true, 'userBoards/mie/n': true }, true); up('sup2', { 'boards/b/members/sup2': true }, false); up('aje', { 'boards/b/members/aje': true }, false); up('mie', { 'userBoards/mie/b': true }, false);
+// Asignar a alguien de fuera del tablero lo incorpora en la misma operación
+const suma = (by) => ({ 'tasks/b/n': t({ status: 'pendiente', createdBy: by, assignees: { aje: true } }), 'boards/b/members/aje': true, 'userBoards/aje/b': true, 'notif/aje/n': { by, text: 'x' } });
+up('adm', suma('adm'), true); up('sup', suma('sup'), true); up('sup2', suma('sup2'), false); up('mie', suma('mie'), false);
 // Tareas
 const s = (k, v) => ({ [`tasks/b/${k}/status`]: v });
 up('mie', s('a', 'revision'), true); up('mie', s('a', 'hecha'), false); up('mie', s('con', 'hecha'), false); up('sup', s('con', 'hecha'), true); up('sup', s('a', 'hecha'), false); up('adm', s('a', 'hecha'), false); up('mie', s('libre', 'hecha'), true); up('mie', s('hecha', 'curso'), false); up('sup', s('hecha', 'curso'), true); up('sup', s('a', 'cualquiera'), false);

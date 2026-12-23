@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Inbox, Columns3, CalendarDays, ChartNoAxesColumn, Users, Bell, Plus, Search, X, Paperclip, MessageSquare, SquareCheck, Repeat, Camera, FileText, Trash2, Download, Settings, LogOut, List, Check, OctagonPause, Play, Printer, Link, Send, ChevronLeft, ChevronRight, Undo2 } from 'lucide';
-import { S, segments, STATUS, SL, PL, nameOf, code, isLate, dueText, evs, coms, dur, fmtDate } from './store.js';
+import { S, isMember, segments, STATUS, SL, PL, nameOf, code, isLate, dueText, evs, coms, dur, fmtDate } from './store.js';
 
 const I = { inbox: Inbox, board: Columns3, cal: CalendarDays, chart: ChartNoAxesColumn, users: Users, bell: Bell, plus: Plus, search: Search, x: X, clip: Paperclip, msg: MessageSquare, check: SquareCheck, ok: Check, rep: Repeat, cam: Camera, file: FileText, trash: Trash2, down: Download, gear: Settings, out: LogOut, list: List, stop: OctagonPause, play: Play, print: Printer, link: Link, send: Send, left: ChevronLeft, right: ChevronRight, undo: Undo2 };
 export const Icon = ({ n, s = 18 }) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{I[n].map(([T, a]) => <T {...a} />)}</svg>;
@@ -53,6 +53,6 @@ export function Modal({ title, close, children, wide, side }) {
 }
 export const Field = ({ l, children, hint }) => <label class="f"><span>{l}</span>{children}{hint && <small class="muted">{hint}</small>}</label>;
 export const Seg = ({ v, set, o, label }) => <div class="seg" role="group" aria-label={label}>{o.map(([k, l]) => <button type="button" aria-pressed={v === k} onClick={() => set(k)}>{l}</button>)}</div>;
-export const People = ({ ids, v, set }) => <div class="people">{ids.length ? ids.map((u) => <button type="button" aria-pressed={v.includes(u)} onClick={() => set(v.includes(u) ? v.filter((x) => x !== u) : [...v, u])}><Avatar u={u} s={24} />{nameOf(u)}</button>) : <span class="muted small">Este tablero no tiene más personas.</span>}</div>;
+export const People = ({ ids, v, set, bid }) => <div class="people">{ids.length ? ids.map((u) => <button type="button" aria-pressed={v.includes(u)} onClick={() => set(v.includes(u) ? v.filter((x) => x !== u) : [...v, u])}><Avatar u={u} s={24} />{nameOf(u)}</button>) : <span class="muted small">Todavía no hay personas disponibles.</span>}{bid && v.some((u) => ids.includes(u) && !isMember(bid, u)) && <small class="muted pnote">{v.filter((u) => ids.includes(u) && !isMember(bid, u)).map(nameOf).join(', ')} no participa en este tablero: se agregará y podrá ver todas sus tareas.</small>}</div>;
 export const Empty = ({ t, children }) => <div class="empty"><strong>{t}</strong><p>{children}</p></div>;
 export { PL };

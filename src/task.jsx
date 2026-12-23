@@ -8,7 +8,7 @@ const useOn = (path, q) => { const [v, s] = useState(null); useEffect(() => db.o
 const link = (t) => location.origin + location.pathname + '#t/' + t.bid + '/' + t.id;
 
 export function NewTask({ close, preset = {}, open }) {
-  const bs = X.boardList();
+  const bs = X.boardList(), pend = Object.values(S.users).filter((u) => u.status === 'pendiente').length;
   const [f, set] = useState({ bid: bs[0]?.id, title: '', desc: '', due: '', priority: 'media', who: [], check: '', needEvidence: true, needReview: true, repeat: '', ...preset }), [busy, b] = useState(false);
   const up = (k) => (e) => set({ ...f, [k]: e.target ? (e.target.type === 'checkbox' ? e.target.checked : e.target.value) : e });
   const go = async (e) => { e.preventDefault(); if (!f.title.trim() || busy) return; b(true);
@@ -17,8 +17,8 @@ export function NewTask({ close, preset = {}, open }) {
     b(false); if (t) { X.toast('Tarea creada'); close(); } };
   return <Modal title="Nueva tarea" close={close}><form class="body" onSubmit={go}>
     <Field l="Qué hay que hacer"><input autofocus required maxLength={200} value={f.title} onInput={up('title')} /></Field>
-    <div class="two"><Field l="Tablero"><select value={f.bid} onChange={(e) => set({ ...f, bid: e.target.value, who: [] })}>{bs.map((x) => <option value={x.id}>{x.name}</option>)}</select></Field><Field l="Fecha límite"><input type="date" value={f.due} onInput={up('due')} /></Field></div>
-    <div class="f"><span>Responsables</span><People ids={X.assignable(f.bid)} v={f.who} set={up('who')} /></div>
+    <div class="two"><Field l="Tablero"><select value={f.bid} onChange={(e) => set({ ...f, bid: e.target.value, who: f.who.filter((u) => X.candidates(e.target.value).includes(u)) })}>{bs.map((x) => <option value={x.id}>{x.name}</option>)}</select></Field><Field l="Fecha límite"><input type="date" value={f.due} onInput={up('due')} /></Field></div>
+    <div class="f"><span>Responsables</span><People bid={f.bid} ids={X.candidates(f.bid)} v={f.who} set={up('who')} />{X.isBoss() && pend > 0 && <small class="muted">{pend === 1 ? 'Hay 1 persona' : `Hay ${pend} personas`} por aprobar en Usuarios.</small>}</div>
     <div class="two"><div class="f"><span>Prioridad</span><Seg label="Prioridad" v={f.priority} set={up('priority')} o={Object.entries(PL)} /></div>
       <Field l="Se repite"><select value={f.repeat} onChange={up('repeat')}><option value="">No</option>{Object.entries(X.REP).map(([k, l]) => <option value={k}>{l}</option>)}</select></Field></div>
     <Field l="Instrucciones"><textarea rows={3} value={f.desc} onInput={up('desc')} /></Field>
@@ -88,7 +88,7 @@ export function TaskPanel({ t, close }) {
     <div class="steps" role="group" aria-label="Estado">{STATUS.map((s) => <button class={'s-' + s} aria-pressed={t.status === s} disabled={!can} onClick={() => X.setStatus(t, s)}>{SL[s]}</button>)}</div>
     {t.status === 'revision' && boss && <div class="row wrap review"><span>¿El trabajo está conforme?</span><button class="btn good" onClick={() => X.setStatus(t, 'hecha')}><Icon n="ok" />Aprobar y cerrar</button><button class="btn" onClick={() => sA('back')}><Icon n="undo" />Devolver</button></div>}
     <div class="meta">
-      <div><span class="lb">Responsables</span><div class="row wrap">{Object.keys(t.assignees || {}).map((u) => <span class="who"><Avatar u={u} s={24} />{X.nameOf(u)}</span>)}{!t.assignees && <span class="muted">Sin asignar</span>}{can && <button class="lk" onClick={() => sW(!who)}>{who ? 'Listo' : 'Cambiar'}</button>}</div>{who && <People ids={X.assignable(t.bid)} v={Object.keys(t.assignees || {})} set={(v) => X.setAssignees(t, v)} />}</div>
+      <div><span class="lb">Responsables</span><div class="row wrap">{Object.keys(t.assignees || {}).map((u) => <span class="who"><Avatar u={u} s={24} />{X.nameOf(u)}</span>)}{!t.assignees && <span class="muted">Sin asignar</span>}{can && <button class="lk" onClick={() => sW(!who)}>{who ? 'Listo' : 'Cambiar'}</button>}</div>{who && <People ids={X.candidates(t.bid)} v={Object.keys(t.assignees || {})} set={(v) => X.setAssignees(t, v)} />}</div>
       <label><span class="lb">Fecha límite</span><input type="date" class={X.isLate(t) ? 'red' : ''} disabled={!can} value={t.due || ''} onChange={(e) => X.patch(t, { due: e.target.value || null }, e.target.value ? 'cambió la fecha límite al ' + X.fmtDate(e.target.value) : 'quitó la fecha límite')} /></label>
       <label><span class="lb">Prioridad</span><select disabled={!can} value={t.priority} onChange={(e) => X.patch(t, { priority: e.target.value }, 'cambió la prioridad a ' + PL[e.target.value])}>{Object.entries(PL).map(([k, l]) => <option value={k}>{l}</option>)}</select></label>
       <label><span class="lb">Se repite</span><select disabled={!can} value={t.repeat || ''} onChange={(e) => X.patch(t, { repeat: e.target.value || null }, 'cambió la repetición')}><option value="">No</option>{Object.entries(X.REP).map(([k, l]) => <option value={k}>{l}</option>)}</select></label>

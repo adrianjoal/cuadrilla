@@ -83,6 +83,9 @@ export const nameOf = (u) => S.users[u]?.name || 'Usuario';
 export const code = (t) => (S.boards[t.bid]?.code || '') + '-' + (t.n || 's/n');
 export const members = (bid) => Object.keys(S.boards[bid]?.members || {}).filter((u) => S.users[u]?.status === 'activo').sort((a, b) => nameOf(a).localeCompare(nameOf(b)));
 export const assignable = (bid) => members(bid).filter((u) => S.users[u].role !== 'lector');
+export const isMember = (bid, u) => !!S.boards[bid]?.members?.[u];
+// A quién se puede asignar: los jefes ven a todos los usuarios activos; el resto, a los del tablero.
+export const candidates = (bid) => !isBoss() ? assignable(bid) : Object.keys(S.users).filter((u) => S.users[u].status === 'activo' && S.users[u].role !== 'lector').sort((a, b) => isMember(bid, b) - isMember(bid, a) || nameOf(a).localeCompare(nameOf(b)));
 const PO = { alta: 0, media: 1, baja: 2 };
 export const byDue = (a, b) => (a.due || '9').localeCompare(b.due || '9') || PO[a.priority] - PO[b.priority] || a.createdAt - b.createdAt;
 export const segments = (t) => {
@@ -95,13 +98,15 @@ const act = (o, t, type, text) => { o[`activity/${t.bid}/${db.key()}`] = { tid: 
 const tell = (o, t, who, text) => { new Set(who).forEach((u) => { if (u && u !== S.me.id && S.users[u]) o[`notif/${u}/${db.key()}`] = { text: `${S.me.name} ${text}: ${t.title}`.slice(0, 300), bid: t.bid, tid: t.id, by: S.me.id, at: NOW }; }); return o; };
 const people = (t) => [...Object.keys(t.assignees || {}), t.createdBy];
 const bosses = (bid) => members(bid).filter((u) => ['admin', 'supervisor'].includes(S.users[u].role));
+// Quien recibe una tarea entra al tablero, para que pueda verla.
+const join = (o, bid, ids) => { if (isBoss()) ids.forEach((u) => { if (S.users[u]?.status === 'activo' && !isMember(bid, u)) { o[`boards/${bid}/members/${u}`] = true; o[`userBoards/${u}/${bid}`] = true; } }); return o; };
 const P = (t) => `tasks/${t.bid}/${t.id}`;
 
 export async function createTask(f, quiet) {
   const n = await Promise.race([db.txn('seq/' + f.bid, (v) => (v || 0) + 1).catch(() => null), new Promise((r) => setTimeout(r, 5000, null))]);
   const t = { ...f, id: db.key() }; const { bid, id, ...body } = t;
   const o = { [P(t)]: { ...body, n, status: 'pendiente', createdBy: S.me.id, createdAt: NOW, updatedAt: NOW, trace: { [db.key()]: { s: 'pendiente', at: NOW, by: S.me.id } } } };
-  act(o, t, 'crea', quiet ? 'creó la tarea por repetición' : 'creó la tarea'); tell(o, t, Object.keys(f.assignees || {}), 'te asignó');
+  act(o, t, 'crea', quiet ? 'creó la tarea por repetición' : 'creó la tarea'); tell(o, t, Object.keys(f.assignees || {}), 'te asignó'); join(o, bid, Object.keys(f.assignees || {}));
   return (await write(o)) && t;
 }
 export function patch(t, fields, text) {
@@ -113,7 +118,7 @@ export function setAssignees(t, ids) {
   if (!add.length && !rem.length) return;
   const o = { [P(t) + '/assignees']: ids.length ? Object.fromEntries(ids.map((u) => [u, true])) : null, [P(t) + '/updatedAt']: NOW };
   act(o, t, 'asigna', [add.length && 'asignó a ' + add.map(nameOf).join(', '), rem.length && 'quitó a ' + rem.map(nameOf).join(', ')].filter(Boolean).join(' y '));
-  tell(o, t, add, 'te asignó'); return write(o);
+  tell(o, t, add, 'te asignó'); join(o, t.bid, add); return write(o);
 }
 const shift = (due, r) => { const d = new Date((due || today()) + 'T12:00'); if (r === 'mensual') { const day = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() + 1); d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate())); } else d.setDate(d.getDate() + (r === 'semanal' ? 7 : 15)); return ymd(d); };
 export async function setStatus(t, s, note) {
