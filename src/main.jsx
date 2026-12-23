@@ -12,7 +12,7 @@ function Login() {
   const [m, sm] = useState('in'), [f, sf] = useState({ name: '', email: '', pw: '' }), [err, se] = useState(''), [ok, so] = useState(''), [busy, b] = useState(false);
   const up = (k) => (e) => sf({ ...f, [k]: e.target.value });
   const go = async (e) => { e.preventDefault(); se(''); so(''); b(true); try { const em = f.email.trim(); if (m === 'in') await db.signIn(em, f.pw); else if (m === 'up') await X.register(f.name.trim(), em, f.pw); else { await db.reset(em); so('Si el correo tiene cuenta, llegará un enlace para crear una contraseña nueva. Revisa también el correo no deseado.'); } } catch (x) { se(authMessage(x)); } b(false); };
-  return <div class="login"><div class="lbox"><div class="brand"><Mark /><h1>CPFNDT</h1></div>
+  return <div class="login"><div class="lbox"><div class="brand"><Mark /><h1>@NDTCPF</h1></div>
     {db.demo ? <><p>Modo demostración. Entra con cualquier persona para ver la app con sus permisos.</p><div class="demo">{db.users.map((u) => { const x = DEMO[u]; return <button class="btn" onClick={() => db.signIn(u)}><b>{x[0]}</b><span class="muted">{x[1]}</span></button>; })}</div></>
       : <form onSubmit={go}><h2>{m === 'in' ? 'Iniciar sesión' : m === 'up' ? 'Crear cuenta' : 'Recuperar contraseña'}</h2>
         {m === 'up' && <Field l="Nombre y apellido"><input required maxLength={80} autocomplete="name" value={f.name} onInput={up('name')} /></Field>}
@@ -27,7 +27,7 @@ const DEMO = { ana: ['Ana Rivas', 'Administradora'], luis: ['Luis Tapia', 'Super
 
 function Waiting() {
   const [n, s] = useState('');
-  return <div class="login"><div class="lbox"><div class="brand"><Mark /><h1>CPFNDT</h1></div>
+  return <div class="login"><div class="lbox"><div class="brand"><Mark /><h1>@NDTCPF</h1></div>
     {!S.me ? <form onSubmit={(e) => { e.preventDefault(); n.trim() && X.requestAccess(n.trim()); }}><p>Tu cuenta existe, pero falta tu nombre.</p><Field l="Nombre y apellido"><input required value={n} onInput={(e) => s(e.target.value)} /></Field><button class="btn pri full">Continuar</button></form>
       : S.me.status === 'pendiente' ? <><h2>Tu cuenta espera aprobación</h2><p>Avísale al administrador. Cuando te apruebe, esta pantalla se abrirá sola.</p></> : <><h2>Tu acceso está bloqueado</h2><p>Habla con el administrador para recuperarlo.</p></>}
     <button class="lk" onClick={() => db.signOut()}>Cerrar sesión</button></div></div>;
@@ -128,7 +128,7 @@ function App() {
   const N = ([k, i, l]) => <a href={'#' + k} aria-current={r === k && !q ? 'page' : undefined} onClick={() => sq('')}><Icon n={i} />{l}{k === 'usuarios' && pend > 0 && <span class="bdg">{pend}</span>}</a>;
   const Boards = () => <div class="bl"><h2>Tableros</h2>{bs.map((x) => <a href={'#b/' + x.id} aria-current={r === 'b/' + x.id && !q ? 'page' : undefined} onClick={() => sq('')}><i style={`background:${x.color}`} />{x.name}</a>)}{X.isBoss() && <button onClick={() => { sb({}); sm(false); }}><Icon n="plus" />Nuevo tablero</button>}</div>;
   return <div class="app">
-    <nav class="rail" aria-label="Principal"><div class="brand"><Mark /><span>CPFNDT</span></div>{nav.map(N)}<Boards /><span class="grow" /><div class="me"><Avatar u={S.me.id} s={32} /><span><b>{S.me.name}</b><small>{RL[S.me.role]}</small></span><button class="ib" aria-label="Cerrar sesión" title="Cerrar sesión" onClick={() => { location.hash = 'mio'; db.signOut(); }}><Icon n="out" /></button></div></nav>
+    <nav class="rail" aria-label="Principal"><div class="brand"><Mark /><span>@NDTCPF</span></div>{nav.map(N)}<Boards /><span class="grow" /><div class="me"><Avatar u={S.me.id} s={32} /><span><b>{S.me.name}</b><small>{RL[S.me.role]}</small></span><button class="ib" aria-label="Cerrar sesión" title="Cerrar sesión" onClick={() => { location.hash = 'mio'; db.signOut(); }}><Icon n="out" /></button></div></nav>
     <div class="main"><div class="top"><label class="srch"><Icon n="search" /><input type="search" aria-label="Buscar tareas" placeholder="Buscar tarea, código o persona" value={q} onInput={(e) => sq(e.target.value)} /></label>{db.demo && <button class="lk small" onClick={() => { db.reset(); X.toast('Demostración reiniciada'); }}>Reiniciar demo</button>}<span class="grow" />
       {X.canWork() && bs.length > 0 && <button class="btn pri newt" onClick={() => sa(b ? { bid: b.id } : {})}><Icon n="plus" />Nueva tarea</button>}
       <div class="bw"><button class="ib" aria-expanded={bell} aria-label={`Avisos, ${unread.length} sin leer`} onClick={() => sbell(!bell)}><Icon n="bell" s={20} />{unread.length > 0 && <span class="bdg">{unread.length}</span>}</button>
