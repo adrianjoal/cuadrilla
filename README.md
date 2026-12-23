@@ -1,4 +1,4 @@
-# Cuadrilla: puesta en marcha
+# CPFNDT: puesta en marcha
 
 App web de tareas con usuarios, evidencias y trazabilidad. Usa Firebase (Google) para usuarios y base de datos.
 
