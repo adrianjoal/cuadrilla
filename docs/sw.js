@@ -1,5 +1,5 @@
 // Guarda la app para que abra con mala señal; siempre intenta la versión nueva primero.
-const C = 'cuadrilla-v1';
+const C = 'cuadrilla-v2';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((n) => n.startsWith('cuadrilla-') && n !== C).map((n) => caches.delete(n)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', (e) => {

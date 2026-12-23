@@ -2,16 +2,17 @@ import { render } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { db, authMessage } from './backend.js';
 import * as X from './store.js';
+import logo from './logo.png';
 import { Icon, Avatar, Card, Modal, Field, Seg, People, Empty } from './ui.jsx';
 import { NewTask, TaskPanel } from './task.jsx';
 const { S, SL, PL, RL, STATUS } = X;
-const Mark = ({ s = 30 }) => <svg width={s} height={s} viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="6" fill="#fff" /><rect x="6" y="8" width="9" height="4" fill="#9aa6b8" /><rect x="6" y="14" width="14" height="4" fill="#2f6fde" /><rect x="6" y="20" width="20" height="4" fill="#1e8e5a" /><rect x="22" y="6" width="2.5" height="20" fill="#d3202e" /></svg>;
+const Mark = () => <img class="logo" src={logo} alt="CPF Ingeniería Ltda" />;
 
 function Login() {
   const [m, sm] = useState('in'), [f, sf] = useState({ name: '', email: '', pw: '' }), [err, se] = useState(''), [ok, so] = useState(''), [busy, b] = useState(false);
   const up = (k) => (e) => sf({ ...f, [k]: e.target.value });
   const go = async (e) => { e.preventDefault(); se(''); so(''); b(true); try { const em = f.email.trim(); if (m === 'in') await db.signIn(em, f.pw); else if (m === 'up') await X.register(f.name.trim(), em, f.pw); else { await db.reset(em); so('Si el correo tiene cuenta, llegará un enlace para crear una contraseña nueva. Revisa también el correo no deseado.'); } } catch (x) { se(authMessage(x)); } b(false); };
-  return <div class="login"><div class="lbox"><div class="brand"><Mark s={44} /><h1>CPFNDT</h1></div>
+  return <div class="login"><div class="lbox"><div class="brand"><Mark /><h1>CPFNDT</h1></div>
     {db.demo ? <><p>Modo demostración. Entra con cualquier persona para ver la app con sus permisos.</p><div class="demo">{db.users.map((u) => { const x = DEMO[u]; return <button class="btn" onClick={() => db.signIn(u)}><b>{x[0]}</b><span class="muted">{x[1]}</span></button>; })}</div></>
       : <form onSubmit={go}><h2>{m === 'in' ? 'Iniciar sesión' : m === 'up' ? 'Crear cuenta' : 'Recuperar contraseña'}</h2>
         {m === 'up' && <Field l="Nombre y apellido"><input required maxLength={80} autocomplete="name" value={f.name} onInput={up('name')} /></Field>}
@@ -26,7 +27,7 @@ const DEMO = { ana: ['Ana Rivas', 'Administradora'], luis: ['Luis Tapia', 'Super
 
 function Waiting() {
   const [n, s] = useState('');
-  return <div class="login"><div class="lbox"><div class="brand"><Mark s={44} /><h1>CPFNDT</h1></div>
+  return <div class="login"><div class="lbox"><div class="brand"><Mark /><h1>CPFNDT</h1></div>
     {!S.me ? <form onSubmit={(e) => { e.preventDefault(); n.trim() && X.requestAccess(n.trim()); }}><p>Tu cuenta existe, pero falta tu nombre.</p><Field l="Nombre y apellido"><input required value={n} onInput={(e) => s(e.target.value)} /></Field><button class="btn pri full">Continuar</button></form>
       : S.me.status === 'pendiente' ? <><h2>Tu cuenta espera aprobación</h2><p>Avísale al administrador. Cuando te apruebe, esta pantalla se abrirá sola.</p></> : <><h2>Tu acceso está bloqueado</h2><p>Habla con el administrador para recuperarlo.</p></>}
     <button class="lk" onClick={() => db.signOut()}>Cerrar sesión</button></div></div>;

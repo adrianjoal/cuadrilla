@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { db } from './backend.js';
 import * as X from './store.js';
+import logo from './logo.png';
 import { Icon, Avatar, Trace, Modal, Field, Seg, People } from './ui.jsx';
 const { S, SL, PL, STATUS } = X;
 const useOn = (path, q) => { const [v, s] = useState(null); useEffect(() => db.on(path, (x) => s(x || {}), q), [path]); return v; };
@@ -60,7 +61,7 @@ export function Report({ t, close }) {
   useEffect(() => { (async () => { const [ev, ac, co] = await Promise.all([db.get(`evidence/${t.bid}/${t.id}`), new Promise((r) => { let off; off = db.on('activity/' + t.bid, (v) => { r(v); setTimeout(() => off?.()); }, { by: 'tid', eq: t.id }); }), db.get(`comments/${t.bid}/${t.id}`)]);
     const l = []; for (const [id, e] of Object.entries(ev || {})) l.push({ ...e, data: /^image\//.test(e.type) ? await X.getFile(t, id) : null }); s({ l, a: Object.values(ac || {}).sort((a, b) => a.at - b.at), c: Object.values(co || {}) }); })().catch(() => { X.toast('No se pudo preparar el informe. Revisa tu conexión.', true); close(); }); }, []);
   const c = Object.values(t.checklist || {});
-  return <Modal title="Informe de la tarea" close={close} wide><div class="body report">{!d ? <p class="muted">Preparando…</p> : <><div class="paper">
+  return <Modal title="Informe de la tarea" close={close} wide><div class="body report">{!d ? <p class="muted">Preparando…</p> : <><div class="paper"><img class="logo" src={logo} alt="CPF Ingeniería Ltda" />
     <h1>{t.title}</h1><p>{X.code(t)}, tablero {S.boards[t.bid]?.name}</p>
     <table><tbody><tr><th>Estado</th><td>{SL[t.status]}</td><th>Fecha límite</th><td>{t.due ? X.fmtDate(t.due) : 'Sin fecha'}</td></tr><tr><th>Responsables</th><td>{Object.keys(t.assignees || {}).map(X.nameOf).join(', ') || 'Sin asignar'}</td><th>Terminada</th><td>{t.doneAt ? X.fmtTime(t.doneAt) : 'No'}</td></tr></tbody></table>
     {t.desc && <><h3>Instrucciones</h3><p class="pre">{t.desc}</p></>}
