@@ -42,6 +42,10 @@ Después: crea un tablero, agrega a las personas y asigna tareas. En el celular,
 
 Las fotos se reducen a 1600 píxeles antes de subir. Otros archivos: máximo 7 MB. Todo se guarda en la misma base de datos, por lo que no hace falta contratar almacenamiento aparte.
 
+## Avisos por correo
+
+`correo/Codigo.gs` es un proyecto de Google Apps Script. Se pega en https://script.google.com, se ejecuta `autorizar` una vez y se publica como aplicación web (Ejecutar como: yo; Acceso: cualquier usuario). La dirección que entrega va en `mail`, dentro de `docs/firebase-config.js`. Una cuenta de Gmail permite 100 destinatarios al día.
+
 ## Modificar la app
 
 El código está en `src`. Con Node.js: `npm install`, `npm run build` (genera `docs/index.html`) y `npm test` (prueba los permisos).

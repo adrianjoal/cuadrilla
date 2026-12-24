@@ -21,7 +21,7 @@ function firebaseBackend(cfg) {
   const emu = cfg.emulator;
   if (emu) { connectAuthEmulator(auth, emu.auth, { disableWarnings: true }); connectDatabaseEmulator(db, 'localhost', emu.db); }
   return {
-    demo: false,
+    demo: false, mail: cfg.mail || '', token: () => auth.currentUser.getIdToken(),
     onUser: (cb) => onAuthStateChanged(auth, (u) => cb(u && { uid: u.uid, email: u.email })),
     signIn: (e, p) => signInWithEmailAndPassword(auth, e, p),
     signUp: async (e, p) => (await createUserWithEmailAndPassword(auth, e, p)).user.uid,

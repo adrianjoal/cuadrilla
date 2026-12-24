@@ -5,5 +5,7 @@ window.CUADRILLA_CONFIG = {
   authDomain: "cpfndt.firebaseapp.com",
   databaseURL: "https://cpfndt-default-rtdb.firebaseio.com",
   projectId: "cpfndt",
-  appId: "1:35745761792:web:01c767af01517df33966e5"
+  appId: "1:35745761792:web:01c767af01517df33966e5",
+  // Dirección del servicio de correo (correo/Codigo.gs). Vacío = no se envían avisos.
+  mail: ""
 };

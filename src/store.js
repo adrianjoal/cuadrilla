@@ -17,7 +17,26 @@ export function useStore() { const [, f] = useState({}); useEffect(() => { subs.
 
 let toastId = 0;
 export function toast(text, bad) { const t = { id: ++toastId, text, bad }; S.toasts = [...S.toasts.slice(-2), t]; emit(); setTimeout(() => { S.toasts = S.toasts.filter((x) => x !== t); emit(); }, bad ? 6500 : 3500); }
-const write = (o) => db.update(o).then(() => true, (e) => { toast(/permission/i.test(e.message) ? 'Tu perfil no permite hacer este cambio.' : 'No se guardó: ' + e.message, true); return false; });
+const write = (o) => db.update(o).then(() => { mail(o); return true; }, (e) => { toast(/permission/i.test(e.message) ? 'Tu perfil no permite hacer este cambio.' : 'No se guardó: ' + e.message, true); return false; });
+
+// ---------- Avisos por correo ----------
+// Se envía el identificador de cada cambio; el servicio de correo lee el resto desde la base.
+// Asignaciones y estados salen de inmediato; las ediciones se agrupan para no llenar el correo.
+const outbox = {}; let lastToken = '';
+function mail(o) {
+  if (!db.mail) return;
+  for (const k in o) { const m = k.match(/^activity\/([^/]+)\/([^/]+)$/), a = o[k]; if (!m || !a || a.type === 'elimina') continue;
+    const q = (outbox[m[1] + '/' + a.tid] ||= { bid: m[1], tid: a.tid, aids: [] }), fast = !['edita', 'evidencia'].includes(a.type);
+    if (q.aids.length < 40) q.aids.push(m[2]); q.fast ||= fast; clearTimeout(q.timer); q.timer = setTimeout(flush, q.fast ? 1500 : 45000, m[1] + '/' + a.tid);
+    db.token().then((t) => { lastToken = t; }, () => {}); }
+}
+async function flush(k, leaving) {
+  const q = outbox[k]; if (!q) return; delete outbox[k]; clearTimeout(q.timer);
+  try { const token = leaving ? lastToken : await db.token(); if (!token) return;
+    const r = await fetch(db.mail, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ token, bid: q.bid, tid: q.tid, aids: q.aids }) }), j = await r.json();
+    if (!j.ok) console.warn('Aviso por correo:', j.error); } catch (e) { console.warn('Aviso por correo:', e.message); }
+}
+addEventListener('pagehide', () => Object.keys(outbox).forEach((k) => flush(k, true)));
 
 // ---------- Sesión y suscripciones ----------
 let offs = [], perBoard = {};
@@ -94,7 +113,7 @@ export const segments = (t) => {
 };
 
 // ---------- Acciones ----------
-const act = (o, t, type, text) => { o[`activity/${t.bid}/${db.key()}`] = { tid: t.id, uid: S.me.id, type, text, at: NOW }; return o; };
+const act = (o, t, type, text, who) => { o[`activity/${t.bid}/${db.key()}`] = { tid: t.id, uid: S.me.id, type, text, at: NOW, ...(who?.length ? { who: Object.fromEntries(who.map((u) => [u, true])) } : {}) }; return o; };
 const tell = (o, t, who, text) => { new Set(who).forEach((u) => { if (u && u !== S.me.id && S.users[u]) o[`notif/${u}/${db.key()}`] = { text: `${S.me.name} ${text}: ${t.title}`.slice(0, 300), bid: t.bid, tid: t.id, by: S.me.id, at: NOW }; }); return o; };
 const people = (t) => [...Object.keys(t.assignees || {}), t.createdBy];
 const bosses = (bid) => members(bid).filter((u) => ['admin', 'supervisor'].includes(S.users[u].role));
@@ -117,7 +136,7 @@ export function setAssignees(t, ids) {
   const old = Object.keys(t.assignees || {}), add = ids.filter((u) => !old.includes(u)), rem = old.filter((u) => !ids.includes(u));
   if (!add.length && !rem.length) return;
   const o = { [P(t) + '/assignees']: ids.length ? Object.fromEntries(ids.map((u) => [u, true])) : null, [P(t) + '/updatedAt']: NOW };
-  act(o, t, 'asigna', [add.length && 'asignó a ' + add.map(nameOf).join(', '), rem.length && 'quitó a ' + rem.map(nameOf).join(', ')].filter(Boolean).join(' y '));
+  act(o, t, 'asigna', [add.length && 'asignó a ' + add.map(nameOf).join(', '), rem.length && 'quitó a ' + rem.map(nameOf).join(', ')].filter(Boolean).join(' y '), add);
   tell(o, t, add, 'te asignó'); join(o, t.bid, add); return write(o);
 }
 const shift = (due, r) => { const d = new Date((due || today()) + 'T12:00'); if (r === 'mensual') { const day = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() + 1); d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate())); } else d.setDate(d.getDate() + (r === 'semanal' ? 7 : 15)); return ymd(d); };
