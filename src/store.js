@@ -223,6 +223,15 @@ export async function saveBoard(b, f) {
   Object.keys(m).forEach((u) => { if (!b?.members?.[u]) o[`userBoards/${u}/${id}`] = true; }); Object.keys(b?.members || {}).forEach((u) => { if (!m[u]) o[`userBoards/${u}/${id}`] = null; });
   return (await write(o)) && id;
 }
+export const archivedBoards = () => Object.values(S.boards).filter((b) => b.archived).sort((a, b) => a.name.localeCompare(b.name));
+export const restoreBoard = (b) => write({ [`boards/${b.id}/archived`]: null });
+export async function deleteBoard(b) {
+  if (S.me.role !== 'admin') return false;
+  if (Object.values(S.tasks).some((l) => Object.values(l).some((t) => t.from === b.id || (t.bid === b.id && t.from)))) { toast('Aún se están moviendo archivos de una tarea de este tablero. Espera un momento.', true); return false; }
+  const o = { ['boards/' + b.id]: null }; for (const k of ['tasks', 'comments', 'evidence', 'files', 'counts', 'activity', 'seq']) o[`${k}/${b.id}`] = null;
+  Object.keys(b.members || {}).forEach((u) => { o[`userBoards/${u}/${b.id}`] = null; });
+  return write(o);
+}
 export const setUser = (id, f) => write(Object.fromEntries(Object.entries(f).map(([k, v]) => [`users/${id}/${k}`, v])));
 export async function addUser(name, email, role) {
   const pw = 'Cua-' + Array.from(crypto.getRandomValues(new Uint8Array(6)), (x) => 'abcdefghjkmnpqrstuvwxyz23456789'[x % 31]).join('');

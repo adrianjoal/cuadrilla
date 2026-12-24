@@ -37,6 +37,11 @@ up('adm', { 'activity/d/h': { ...base.activity.b.h, from: 'b' } }, true, 'copia 
 up('adm', { 'files/d/con/e': 'data:x', 'files/b/con/e': null }, false, 'copia archivo sin mover');
 base.tasks.d = { con: t({ status: 'revision', from: 'b' }) }; const guarda = base.tasks.b.con; delete base.tasks.b.con; base.files.b.con.e2 = 'data:y'; up('adm', { 'files/d/con/e': 'data:x', 'files/b/con/e': null }, true, 'traslada archivo'); up('mie', { 'files/d/con/e': 'data:x' }, false, 'traslada archivo'); up('adm', { 'tasks/d/con/from': null }, true, 'termina traslado'); up('sup', { 'files/b/con/e': null }, false, 'borra un archivo suelto');
 base.tasks.b.con = guarda; up('adm', { 'files/b/con/e': null }, false, 'borra archivo ajeno de tarea vigente');
+// Eliminar un tablero: solo administrador y solo completo
+const bt = (x = {}) => ({ ...Object.fromEntries(['boards', 'tasks', 'comments', 'evidence', 'files', 'counts', 'activity', 'seq'].map((k) => [k + '/b', null])), 'userBoards/mie/b': null, ...x });
+up('adm', bt(), true, 'elimina tablero'); for (const u of ['sup', 'sup2', 'mie', 'lec', 'blo', 'pen']) up(u, bt(), false, 'elimina tablero');
+for (const k of ['activity', 'tasks', 'files', 'evidence', 'comments', 'seq', 'counts']) up('adm', { [k + '/b']: null }, false, 'vacía solo ' + k);
+up('sup', { 'boards/b': null }, false);
 // Evidencias, comentarios, historial y avisos
 const ev = (id, k, by = id) => ({ [`evidence/b/${k}/q`]: { by, name: 'f' }, [`files/b/${k}/q`]: 'data:' });
 up('mie', ev('mie', 'a'), true); up('otro', ev('otro', 'a'), false); up('mie', ev('mie', 'a', 'sup'), false); up('mie', ev('mie', 'hecha'), false); up('lec', ev('lec', 'a'), false); up('mie', { 'files/b/a/q': 'data:' }, false); up('mie', { 'evidence/b/con/e': null, 'files/b/con/e': null }, true); up('mie', { 'evidence/b/hecha/e': null }, false); up('otro', { 'evidence/b/con/e': null }, false); up('mie', { 'files/b/con/e': 'data:cambiado' }, false); up('mie', { 'files/b/a/q': 'x'.repeat(1e7 + 1), 'evidence/b/a/q': { by: 'mie', name: 'f' } }, false, 'archivo gigante');

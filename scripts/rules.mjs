@@ -27,6 +27,8 @@ const conTarea = `${admin} && !data.exists() && root.child('tasks/'+${NF}+'/'+$t
 const OA = `root.child('activity/'+${F}+'/'+$aid)`;
 const historial = `${admin} && !data.exists() && newData.child('from').isString() && ${OA}.exists() && ` + ['uid', 'at', 'tid', 'text', 'type'].map((k) => `newData.child('${k}').val()===${OA}.child('${k}').val()`).join(' && ');
 const archivo = `${admin} && !data.exists() && newData.isString() && newData.val().length<10000000 && ${T}.child('from').isString() && root.child('files/'+${T}.child('from').val()+'/'+$tid+'/'+$eid).exists()`;
+// Eliminar un tablero (solo administrador): su contenido, historial incluido, solo se borra junto con el tablero.
+const borraTablero = `${admin} && !newData.exists() && !newData.parent().parent().child('boards/'+$bid).exists()`;
 const borraJefe = `${jefe} && !newData.exists()`;
 const rules = { rules: { '.read': false, '.write': false,
   meta: { owner: { '.read': 'auth!=null', '.write': 'auth!=null && !data.exists() && newData.val()===auth.uid' } },
@@ -39,17 +41,17 @@ const rules = { rules: { '.read': false, '.write': false,
     role: { '.validate': "newData.isString() && newData.val().matches(/^(admin|supervisor|miembro|lector)$/)" },
     status: { '.validate': "newData.isString() && newData.val().matches(/^(activo|pendiente|bloqueado)$/)" } } },
   boards: { '.read': admin, $bid: { '.read': ve,
-    '.write': `newData.exists() && ((${admin}) || (${activo} && ${rol}==='supervisor' && newData.child('members/'+auth.uid).exists() && (!data.exists() || data.child('members/'+auth.uid).exists())))`,
+    '.write': `(${admin} && !newData.exists()) || newData.exists() && ((${admin}) || (${activo} && ${rol}==='supervisor' && newData.child('members/'+auth.uid).exists() && (!data.exists() || data.child('members/'+auth.uid).exists())))`,
     '.validate': "newData.hasChildren(['name','code'])" } },
   userBoards: { $uid: { '.read': 'auth!=null && auth.uid===$uid', $bid: { '.write': `${activo} && (${rol}==='admin' || (${rol}==='supervisor' && newData.parent().parent().parent().child('boards/'+$bid+'/members/'+auth.uid).exists()))` } } },
-  tasks: { $bid: { '.read': ve, $tid: { '.write': `(${tarea}) || (${mueve})` } } },
-  seq: { $bid: { '.read': ve, '.write': trabaja, '.validate': 'newData.isNumber()' } },
-  counts: { $bid: { '.read': ve, $tid: { '.write': trabaja } } },
-  comments: { $bid: { $tid: { '.read': ve, '.write': `(${borraJefe}) || (${conTarea})`, $cid: { '.write': `${trabaja} && ((!data.exists() && newData.child('uid').val()===auth.uid && newData.child('text').isString() && newData.child('text').val().length<=4000) || (!newData.exists() && data.child('uid').val()===auth.uid))` } } } },
-  // El historial solo se agrega: nadie puede editarlo ni borrarlo.
-  activity: { $bid: { '.read': ve, '.indexOn': ['tid'], $aid: { '.write': `(${trabaja} && !data.exists() && newData.child('uid').val()===auth.uid && newData.child('at').val()===now) || (${historial})` } } },
-  evidence: { $bid: { $tid: { '.read': ve, '.write': `(${borraJefe}) || (${conTarea})`, $eid: { '.write': `${trabaja} && ((!data.exists() && newData.child('by').val()===auth.uid && (${mia} || ${jefe}) && ${T}.child('status').val()!=='hecha') || (!newData.exists() && data.child('by').val()===auth.uid && ${T}.child('status').val()!=='hecha'))` } } } },
-  files: { $bid: { $tid: { '.read': ve, '.write': borraJefe, $eid: { '.write': `(${archivo}) || (${admin} && !newData.exists() && !${T}.exists()) || ${trabaja} && ((!data.exists() && newData.isString() && newData.val().length<10000000 && newData.parent().parent().parent().parent().child('evidence/'+$bid+'/'+$tid+'/'+$eid+'/by').val()===auth.uid && (${mia} || ${jefe})) || (!newData.exists() && root.child('evidence/'+$bid+'/'+$tid+'/'+$eid+'/by').val()===auth.uid && ${T}.child('status').val()!=='hecha'))` } } } },
+  tasks: { $bid: { '.read': ve, '.write': borraTablero, $tid: { '.write': `(${tarea}) || (${mueve})` } } },
+  seq: { $bid: { '.read': ve, '.write': `(${borraTablero}) || (${trabaja} && newData.exists())`, '.validate': 'newData.isNumber()' } },
+  counts: { $bid: { '.read': ve, '.write': borraTablero, $tid: { '.write': trabaja } } },
+  comments: { $bid: { '.write': borraTablero, $tid: { '.read': ve, '.write': `(${borraJefe}) || (${conTarea})`, $cid: { '.write': `${trabaja} && ((!data.exists() && newData.child('uid').val()===auth.uid && newData.child('text').isString() && newData.child('text').val().length<=4000) || (!newData.exists() && data.child('uid').val()===auth.uid))` } } } },
+  // El historial solo se agrega: no se edita ni se borra por separado; desaparece solo si se elimina el tablero completo.
+  activity: { $bid: { '.read': ve, '.write': borraTablero, '.indexOn': ['tid'], $aid: { '.write': `(${trabaja} && !data.exists() && newData.child('uid').val()===auth.uid && newData.child('at').val()===now) || (${historial})` } } },
+  evidence: { $bid: { '.write': borraTablero, $tid: { '.read': ve, '.write': `(${borraJefe}) || (${conTarea})`, $eid: { '.write': `${trabaja} && ((!data.exists() && newData.child('by').val()===auth.uid && (${mia} || ${jefe}) && ${T}.child('status').val()!=='hecha') || (!newData.exists() && data.child('by').val()===auth.uid && ${T}.child('status').val()!=='hecha'))` } } } },
+  files: { $bid: { '.write': borraTablero, $tid: { '.read': ve, '.write': borraJefe, $eid: { '.write': `(${archivo}) || (${admin} && !newData.exists() && !${T}.exists()) || ${trabaja} && ((!data.exists() && newData.isString() && newData.val().length<10000000 && newData.parent().parent().parent().parent().child('evidence/'+$bid+'/'+$tid+'/'+$eid+'/by').val()===auth.uid && (${mia} || ${jefe})) || (!newData.exists() && root.child('evidence/'+$bid+'/'+$tid+'/'+$eid+'/by').val()===auth.uid && ${T}.child('status').val()!=='hecha'))` } } } },
   notif: { $uid: { '.read': 'auth!=null && auth.uid===$uid', $nid: { '.write': `auth!=null && (auth.uid===$uid || (${activo} && !data.exists() && newData.child('by').val()===auth.uid))` } } },
 } };
 writeFileSync('database.rules.json', JSON.stringify(rules, null, 2));
