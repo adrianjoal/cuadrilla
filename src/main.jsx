@@ -4,7 +4,7 @@ import { db, authMessage } from './backend.js';
 import * as X from './store.js';
 import logo from './logo.png';
 import { Icon, Avatar, Card, Modal, Field, Seg, People, Empty } from './ui.jsx';
-import { NewTask, TaskPanel } from './task.jsx';
+import { NewTask, TaskPanel, MoveTask } from './task.jsx';
 const { S, SL, PL, RL, STATUS } = X;
 const Mark = () => <img class="logo" src={logo} alt="CPF Ingeniería Ltda" />;
 
@@ -113,7 +113,7 @@ function BoardForm({ b, close, go }) {
 
 function App() {
   X.useStore();
-  const [r, sr] = useState(location.hash.slice(1) || 'mio'), [task, st] = useState(null), [add, sa] = useState(null), [bf, sb] = useState(null), [q, sq] = useState(''), [bell, sbell] = useState(false), [menu, sm] = useState(false);
+  const [r, sr] = useState(location.hash.slice(1) || 'mio'), [task, st] = useState(null), [add, sa] = useState(null), [bf, sb] = useState(null), [q, sq] = useState(''), [bell, sbell] = useState(false), [menu, sm] = useState(false), [mv, smv] = useState(null);
   useEffect(() => { const h = () => { const x = location.hash.slice(1); if (x.startsWith('t/')) { const [, b, id] = x.split('/'); st([b, id]); sr('b/' + b); } else { st(null); sr(x || 'mio'); } sm(false); sbell(false); }; h(); addEventListener('hashchange', h); return () => removeEventListener('hashchange', h); }, []);
   const go = (x) => { sq(''); if (location.hash.slice(1) === x) sr(x); location.hash = x; };
   const open = (t) => { st([t.bid, t.id]); sbell(false); };
@@ -121,23 +121,23 @@ function App() {
   if (!S.ready) return <div class="login"><p class="load">Conectando…</p></div>;
   if (!S.auth) return <Login />;
   if (!S.me || S.me.status !== 'activo') return <Waiting />;
-  const bs = X.boardList(), cur = task && S.tasks[task[0]]?.[task[1]], nots = Object.entries(S.notif).sort((a, b) => b[1].at - a[1].at), unread = nots.filter(([, n]) => !n.read), pend = Object.values(S.users).filter((u) => u.status === 'pendiente').length;
+  const bs = X.boardList(), cur = task && X.findTask(task[0], task[1]), nots = Object.entries(S.notif).sort((a, b) => b[1].at - a[1].at), unread = nots.filter(([, n]) => !n.read), pend = Object.values(S.users).filter((u) => u.status === 'pendiente').length;
   const nrm = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(), hit = q.trim() && X.allTasks().filter((t) => nrm([X.code(t), t.title, t.desc, ...Object.keys(t.assignees || {}).map(X.nameOf)].join(' ')).includes(nrm(q.trim())));
   const b = r.startsWith('b/') && S.boards[r.slice(2)];
   const nav = [['mio', 'inbox', 'Mi trabajo'], ['cal', 'cal', 'Calendario'], ['avance', 'chart', 'Avance'], ...(S.me.role === 'admin' ? [['usuarios', 'users', 'Usuarios']] : [])];
   const N = ([k, i, l]) => <a href={'#' + k} aria-current={r === k && !q ? 'page' : undefined} onClick={() => sq('')}><Icon n={i} />{l}{k === 'usuarios' && pend > 0 && <span class="bdg">{pend}</span>}</a>;
-  const Boards = () => <div class="bl"><h2>Tableros</h2>{bs.map((x) => <a href={'#b/' + x.id} aria-current={r === 'b/' + x.id && !q ? 'page' : undefined} onClick={() => sq('')}><i style={`background:${x.color}`} />{x.name}</a>)}{X.isBoss() && <button onClick={() => { sb({}); sm(false); }}><Icon n="plus" />Nuevo tablero</button>}</div>;
+  const Boards = () => <div class="bl"><h2>Tableros</h2>{bs.map((x) => <a href={'#b/' + x.id} onDragOver={(e) => { if (S.me.role === 'admin') { e.preventDefault(); e.currentTarget.classList.add('drop'); } }} onDragLeave={(e) => e.currentTarget.classList.remove('drop')} onDrop={(e) => { e.preventDefault(); e.currentTarget.classList.remove('drop'); const [bid, id] = e.dataTransfer.getData('text').split('/'), t = S.tasks[bid]?.[id]; if (t && bid !== x.id && S.me.role === 'admin') smv({ t, bid: x.id }); }} aria-current={r === 'b/' + x.id && !q ? 'page' : undefined} onClick={() => sq('')}><i style={`background:${x.color}`} />{x.name}</a>)}{X.isBoss() && <button onClick={() => { sb({}); sm(false); }}><Icon n="plus" />Nuevo tablero</button>}</div>;
   return <div class="app">
     <nav class="rail" aria-label="Principal"><div class="brand"><Mark /><span>@NDTCPF</span></div>{nav.map(N)}<Boards /><span class="grow" /><div class="me"><Avatar u={S.me.id} s={32} /><span><b>{S.me.name}</b><small>{RL[S.me.role]}</small></span><button class="ib" aria-label="Cerrar sesión" title="Cerrar sesión" onClick={() => { location.hash = 'mio'; db.signOut(); }}><Icon n="out" /></button></div></nav>
     <div class="main"><div class="top"><label class="srch"><Icon n="search" /><input type="search" aria-label="Buscar tareas" placeholder="Buscar tarea, código o persona" value={q} onInput={(e) => sq(e.target.value)} /></label>{db.demo && <button class="lk small" onClick={() => { db.reset(); X.toast('Demostración reiniciada'); }}>Reiniciar demo</button>}<span class="grow" />
       {X.canWork() && bs.length > 0 && <button class="btn pri newt" onClick={() => sa(b ? { bid: b.id } : {})}><Icon n="plus" />Nueva tarea</button>}
       <div class="bw"><button class="ib" aria-expanded={bell} aria-label={`Avisos, ${unread.length} sin leer`} onClick={() => sbell(!bell)}><Icon n="bell" s={20} />{unread.length > 0 && <span class="bdg">{unread.length}</span>}</button>
-        {bell && <div class="pop"><header><b>Avisos</b>{unread.length > 0 && <button class="lk small" onClick={() => X.readNotif(unread.map(([i]) => i))}>Marcar como leídos</button>}</header>{!nots.length && <p class="muted">No tienes avisos.</p>}{nots.slice(0, 30).map(([i, n]) => <button key={i} class={n.read ? '' : 'new'} onClick={() => { if (!n.read) X.readNotif([i]); if (n.users) go('usuarios'); else if (S.tasks[n.bid]?.[n.tid]) open({ bid: n.bid, id: n.tid }); else X.toast('Esa tarea ya no está disponible.', true); sbell(false); }}><span>{n.text}</span><small class="muted">{X.ago(n.at)}</small></button>)}</div>}</div></div>
+        {bell && <div class="pop"><header><b>Avisos</b>{unread.length > 0 && <button class="lk small" onClick={() => X.readNotif(unread.map(([i]) => i))}>Marcar como leídos</button>}</header>{!nots.length && <p class="muted">No tienes avisos.</p>}{nots.slice(0, 30).map(([i, n]) => <button key={i} class={n.read ? '' : 'new'} onClick={() => { if (!n.read) X.readNotif([i]); if (n.users) go('usuarios'); else if (X.findTask(n.bid, n.tid)) open({ bid: n.bid, id: n.tid }); else X.toast('Esa tarea ya no está disponible.', true); sbell(false); }}><span>{n.text}</span><small class="muted">{X.ago(n.at)}</small></button>)}</div>}</div></div>
       {!S.online && <div class="offl" role="status">Sin conexión. Mantén la app abierta: los cambios se enviarán al volver la señal.</div>}
       <main>{hit ? <><Head t="Resultados"><span class="muted">{hit.length}</span></Head><div class="page"><Table l={hit.sort(X.byDue)} open={open} /></div></> : !S.loaded ? <p class="load">Cargando…</p> : r === 'cal' ? <Calendar open={open} add={sa} /> : r === 'avance' ? <Progress go={go} /> : r === 'usuarios' && S.me.role === 'admin' ? <UsersPage /> : b ? <Board key={b.id} b={b} open={open} add={sa} edit={sb} /> : r.startsWith('b/') ? <div class="page"><Empty t="No encontramos este tablero">Puede estar cargando, o no tienes acceso. Pide a un supervisor que te agregue.</Empty></div> : <Mine open={open} />}</main></div>
     <nav class="tabs" aria-label="Principal">{nav.slice(0, 1).map(N)}<button aria-expanded={menu} aria-current={b ? 'page' : undefined} onClick={() => sm(!menu)}><Icon n="board" />Tableros</button>{nav.slice(1, 3).map(N)}</nav>
     {menu && <Modal title="Tableros" close={() => sm(false)}><div class="body mm"><Boards />{S.me.role === 'admin' && <a class="btn" href="#usuarios"><Icon n="users" />Usuarios</a>}<button class="btn" onClick={() => db.signOut()}><Icon n="out" />Cerrar sesión de {S.me.name}</button></div></Modal>}
-    {cur && <TaskPanel key={cur.id} t={cur} close={close} />}{add && <NewTask preset={add} close={() => sa(null)} />}{bf && <BoardForm b={bf.id ? bf : null} close={() => sb(null)} go={go} />}
+    {cur && <TaskPanel key={cur.id} t={cur} close={close} move={(t, bid) => smv({ t, bid })} />}{mv && <MoveTask t={mv.t} bid={mv.bid} close={() => smv(null)} />}{add && <NewTask preset={add} close={() => sa(null)} />}{bf && <BoardForm b={bf.id ? bf : null} close={() => sb(null)} go={go} />}
     <Toasts /></div>;
 }
 const Toasts = () => <div class="toasts" role="status">{S.toasts.map((t) => <div class={t.bad ? 'bad' : ''} key={t.id}>{t.text}</div>)}</div>;

@@ -72,7 +72,15 @@ export function Report({ t, close }) {
     <footer><button class="btn pri" onClick={() => window.print()}><Icon n="print" />Imprimir o guardar PDF</button></footer></>}</div></Modal>;
 }
 
-export function TaskPanel({ t, close }) {
+export function MoveTask({ t, bid, close }) {
+  const b = S.boards[bid], out = Object.keys(t.assignees || {}).filter((u) => !X.isMember(bid, u)), [busy, sb] = useState(false);
+  return <Modal title="Mover a otro tablero" close={close}><div class="body"><p>«{t.title}» pasará de <b>{S.boards[t.bid]?.name}</b> a <b>{b.name}</b> con sus evidencias, comentarios e historial. Recibirá un código nuevo.</p>
+    {out.length > 0 && <p>{out.map(X.nameOf).join(', ')} no participa en {b.name}: se agregará y podrá ver todas sus tareas.</p>}
+    <p class="muted">Quienes no participen en {b.name} dejarán de ver esta tarea.</p>
+    <footer><button class="btn" onClick={close}>Cancelar</button><button class="btn pri" autofocus disabled={busy} onClick={async () => { sb(true); if (await X.moveTask(t, bid)) close(); else sb(false); }}>{busy ? 'Moviendo…' : 'Mover'}</button></footer></div></Modal>;
+}
+
+export function TaskPanel({ t, close, move }) {
   const can = X.canEdit(t), boss = X.isBoss();
   const com = useOn(`comments/${t.bid}/${t.id}`), hist = useOn('activity/' + t.bid, { by: 'tid', eq: t.id });
   const [title, sT] = useState(t.title), [desc, sD] = useState(t.desc || ''), [msg, sM] = useState(''), [step, sS] = useState(''), [who, sW] = useState(false), [ask, sA] = useState(null), [tab, sTab] = useState('c');
@@ -91,6 +99,7 @@ export function TaskPanel({ t, close }) {
       <div><span class="lb">Responsables</span><div class="row wrap">{Object.keys(t.assignees || {}).map((u) => <span class="who"><Avatar u={u} s={24} />{X.nameOf(u)}</span>)}{!t.assignees && <span class="muted">Sin asignar</span>}{can && <button class="lk" onClick={() => sW(!who)}>{who ? 'Listo' : 'Cambiar'}</button>}</div>{who && <People ids={X.candidates(t.bid)} v={Object.keys(t.assignees || {})} set={(v) => X.setAssignees(t, v)} />}</div>
       <label><span class="lb">Fecha límite</span><input type="date" class={X.isLate(t) ? 'red' : ''} disabled={!can} value={t.due || ''} onChange={(e) => X.patch(t, { due: e.target.value || null }, e.target.value ? 'cambió la fecha límite al ' + X.fmtDate(e.target.value) : 'quitó la fecha límite')} /></label>
       <label><span class="lb">Prioridad</span><select disabled={!can} value={t.priority} onChange={(e) => X.patch(t, { priority: e.target.value }, 'cambió la prioridad a ' + PL[e.target.value])}>{Object.entries(PL).map(([k, l]) => <option value={k}>{l}</option>)}</select></label>
+      {S.me.role === 'admin' && X.boardList().length > 1 && <label><span class="lb">Tablero</span><select value={t.bid} onChange={(e) => { const v = e.target.value; e.target.value = t.bid; move(t, v); }}>{X.boardList().map((b) => <option value={b.id}>{b.name}</option>)}</select></label>}
       <label><span class="lb">Se repite</span><select disabled={!can} value={t.repeat || ''} onChange={(e) => X.patch(t, { repeat: e.target.value || null }, 'cambió la repetición')}><option value="">No</option>{Object.entries(X.REP).map(([k, l]) => <option value={k}>{l}</option>)}</select></label>
     </div>
     {(can || desc) && <section><h3>Instrucciones</h3>{can ? <textarea rows={Math.min(10, Math.max(2, desc.split('\n').length + 1))} aria-label="Instrucciones" placeholder="Qué hacer, dónde y con qué cuidado" value={desc} onInput={(e) => sD(e.target.value)} onBlur={() => desc !== (t.desc || '') && X.patch(t, { desc }, 'editó las instrucciones')} /> : <p class="pre">{desc}</p>}</section>}

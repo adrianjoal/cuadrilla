@@ -25,7 +25,7 @@ const write = (o) => db.update(o).then(() => { mail(o); return true; }, (e) => {
 const outbox = {}; let lastToken = '';
 function mail(o) {
   if (!db.mail) return;
-  for (const k in o) { const m = k.match(/^activity\/([^/]+)\/([^/]+)$/), a = o[k]; if (!m || !a || a.type === 'elimina') continue;
+  for (const k in o) { const m = k.match(/^activity\/([^/]+)\/([^/]+)$/), a = o[k]; if (!m || !a || a.type === 'elimina' || a.from) continue;
     const q = (outbox[m[1] + '/' + a.tid] ||= { bid: m[1], tid: a.tid, aids: [] }), fast = !['edita', 'evidencia'].includes(a.type);
     if (q.aids.length < 40) q.aids.push(m[2]); q.fast ||= fast; clearTimeout(q.timer); q.timer = setTimeout(flush, q.fast ? 1500 : 45000, m[1] + '/' + a.tid);
     db.token().then((t) => { lastToken = t; }, () => {}); }
@@ -66,7 +66,7 @@ function listen() {
       const gone = () => { perBoard[b]?.forEach((f) => f()); delete perBoard[b]; delete S.boards[b]; delete S.tasks[b]; emit(); };
       perBoard[b] = [];
       perBoard[b].push(db.on('boards/' + b, (v) => { if (v) S.boards[b] = { ...v, id: b }; else delete S.boards[b]; emit(); }, null, gone));
-      perBoard[b].push(db.on('tasks/' + b, (v) => { S.tasks[b] = {}; for (const t in v || {}) S.tasks[b][t] = { ...v[t], id: t, bid: b }; emit(); }, null, gone));
+      perBoard[b].push(db.on('tasks/' + b, (v) => { S.tasks[b] = {}; for (const t in v || {}) S.tasks[b][t] = { ...v[t], id: t, bid: b }; emit(); if (S.me?.role === 'admin') Object.values(S.tasks[b]).forEach((t) => { if (t.from) setTimeout(() => S.tasks[b]?.[t.id]?.from && finishMove(t), 4000); }); }, null, gone));
       perBoard[b].push(db.on('counts/' + b, (v) => { S.counts[b] = v || {}; emit(); }, null, gone));
     }
     S.loaded = true; emit();
@@ -187,7 +187,35 @@ export async function upload(t, file) {
   act(o, t, 'evidencia', 'adjuntó ' + name); return write(o);
 }
 export const delEvidence = (t, id, name) => write(act({ [`evidence/${t.bid}/${t.id}/${id}`]: null, [`files/${t.bid}/${t.id}/${id}`]: null, [`counts/${t.bid}/${t.id}/e`]: inc(-1) }, t, 'evidencia', 'quitó ' + name));
-export const getFile = (t, id) => db.get(`files/${t.bid}/${t.id}/${id}`);
+export const getFile = async (t, id) => (await db.get(`files/${t.bid}/${t.id}/${id}`)) || (t.from ? db.get(`files/${t.from}/${t.id}/${id}`) : null);
+
+// ---------- Mover a otro tablero (administrador) ----------
+export const findTask = (bid, id) => S.tasks[bid]?.[id] || Object.values(S.tasks).map((b) => b[id]).find(Boolean);
+const byTid = (bid, id) => new Promise((ok, no) => { let off, end = false; off = db.on('activity/' + bid, (v) => { if (end) return; end = true; ok(v || {}); setTimeout(() => off?.()); }, { by: 'tid', eq: id }, no); });
+export async function moveTask(t, bid) {
+  if (S.me.role !== 'admin' || bid === t.bid || !S.boards[bid]) return false;
+  if (t.from) { toast('Aún se están moviendo los archivos de esta tarea. Espera un momento.', true); return false; }
+  try {
+    const [task, com, ev, cnt, hist, old, n] = await Promise.all([db.get(P(t)), db.get(`comments/${t.bid}/${t.id}`), db.get(`evidence/${t.bid}/${t.id}`), db.get(`counts/${t.bid}/${t.id}`), byTid(t.bid, t.id), byTid(bid, t.id), db.txn('seq/' + bid, (v) => (v || 0) + 1)]);
+    if (!task) return false;
+    const nt = { ...t, bid, n }, o = { [P(t)]: null, [P(nt)]: { ...task, n, from: t.bid, updatedAt: NOW } };
+    for (const [k, v] of [['comments', com], ['evidence', ev], ['counts', cnt]]) if (v) { o[`${k}/${bid}/${t.id}`] = v; o[`${k}/${t.bid}/${t.id}`] = null; }
+    for (const a in hist) if (!old[a]) o[`activity/${bid}/${a}`] = { ...hist[a], from: t.bid };
+    act(o, nt, 'mueve', `movió la tarea de ${S.boards[t.bid].name} (${code(t)}) a ${S.boards[bid].name}`);
+    tell(o, nt, people(t), `movió a ${S.boards[bid].name}`); join(o, bid, Object.keys(t.assignees || {}));
+    if (!(await write(o))) return false;
+    toast(`Movida a ${S.boards[bid].name}`); await finishMove({ ...nt, from: t.bid }); return true;
+  } catch (e) { toast('No se pudo mover: ' + e.message, true); return false; }
+}
+// Los archivos se trasladan de a uno: cada copia y su borrado del origen van juntos, así no se pierde nada si se corta la señal.
+const moving = new Set();
+export async function finishMove(t) {
+  if (moving.has(t.id)) return; moving.add(t.id);
+  try {
+    for (const id of Object.keys((await db.get(`evidence/${t.bid}/${t.id}`)) || {})) { const src = `files/${t.from}/${t.id}/${id}`, d = await db.get(src); if (d) await db.update({ [`files/${t.bid}/${t.id}/${id}`]: d, [src]: null }); }
+    await db.update({ [P(t) + '/from']: null });
+  } catch (e) { toast('Faltan archivos por mover. Se retomará al volver a abrir la app.', true); } finally { moving.delete(t.id); }
+}
 
 export async function saveBoard(b, f) {
   const id = b?.id || db.key(), o = {}, m = Object.fromEntries(f.members.map((u) => [u, true])); if (!b) m[S.me.id] = true;
